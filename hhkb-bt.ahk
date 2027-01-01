@@ -117,6 +117,14 @@ LayerSend(key, keys) {
     LayerSend("SC07B", "{Esc}")
 }
 
+; A S D → 音量ダウン 音量アップ ミュート
+*a::LayerSend("SC07B", "{Volume_Down}")
+*s::LayerSend("SC07B", "{Volume_Up}")
+*d:: {
+    LayerSend("SC07B", "{Volume_Mute}")
+    KeyWait "d"                          ; 長押しでミュートの入 / 切が繰り返されるのを防ぐ
+}
+
 ; ==== スペース右 + キー ====
 #HotIf GetKeyState("SC079", "P")
 *h::LayerSend("SC079", "{Backspace}")
