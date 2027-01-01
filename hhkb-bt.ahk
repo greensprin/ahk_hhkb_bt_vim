@@ -80,9 +80,10 @@ LayerDown(key) {
 }
 
 LayerUp(key, tapKey) {
-    t := pressedAt.Has(key) ? pressedAt.Delete(key) : 0
-    if t && A_TickCount - t <= TAP_LIMIT
+    if IsTapPending(key)
         Send tapKey
+    if pressedAt.Has(key)                ; 切り替えを送り終えるまで「切り替え待ち」を保つ
+        pressedAt.Delete(key)
 }
 
 ; 組み合わせのキーを送る。離したときに英数 / かなへ切り替わらないよう印を付ける
@@ -131,6 +132,39 @@ LayerSend(key, keys) {
 *j::LayerSend("SC079", "{Enter}")
 *l::LayerSend("SC079", "{Delete}")
 #HotIf
+
+; ==== 英数 / かなへ切り替わる前に次のキーが来たとき ====
+; スペース左右を離す前: 割り当てのないキーなら、先に切り替えてから入力する
+; 離した直後 (切り替え待ちの一瞬): 割り当てのあるキーも、先に切り替えてから入力する
+; (EnterやBSなど、ここに書いていないキーの動きは変わらない)
+COMMON_KEYS := "Space 1 2 3 4 5 6 7 8 9 0 q w e r t y u o p f g z x c v b"
+    . " SC00C SC00D SC07D SC01A SC02B SC035 SC073"    ; - ^ ¥ @ ] / \
+SetupSwitchFirst("SC07B", "{vk1A}", COMMON_KEYS, "a s d h i j k l n m , . SC01B SC027 SC028")
+SetupSwitchFirst("SC079", "{vk16}", COMMON_KEYS . " a s d i k n m , . SC01B SC027 SC028", "h j l")
+
+SetupSwitchFirst(key, tapKey, freeKeys, assignedKeys) {
+    HotIf (*) => IsTapPending(key)
+    for name in StrSplit(freeKeys, " ")
+        Hotkey "*" name, SwitchFirst.Bind(key, tapKey, name)
+    HotIf (*) => !GetKeyState(key, "P") && IsTapPending(key)
+    for name in StrSplit(assignedKeys, " ")
+        Hotkey "*" name, SwitchFirst.Bind(key, tapKey, name)
+    HotIf
+}
+
+; スペース左右を押してから TAP_LIMIT 以内で、まだ何にも使っていなければ true
+IsTapPending(key) {
+    t := pressedAt.Get(key, 0)
+    return t && A_TickCount - t <= TAP_LIMIT
+}
+
+SwitchFirst(key, tapKey, name, *) {
+    if IsTapPending(key) {               ; まだ切り替えていなければ、ここで切り替える
+        pressedAt[key] := 0              ; 離したときに二重に切り替えない
+        Send tapKey
+    }
+    Send "{Blind}{" name "}"
+}
 
 ; ==== Ctrl+Alt+F12 で一時停止 / 再開 ====
 #SuspendExempt
